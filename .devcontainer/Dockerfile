@@ -8,3 +8,6 @@ ARG PLAYWRIGHT_VERSION=1.58.2
 RUN npm install --global --prefix /usr/local "pnpm@${PNPM_VERSION}" \
     && npx --yes --package "playwright@${PLAYWRIGHT_VERSION}" playwright install-deps chromium \
     && rm -rf /var/lib/apt/lists/*
+
+
+USER atlas
