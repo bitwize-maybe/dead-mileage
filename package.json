@@ -1,0 +1,10 @@
+{
+  "name": "dead-mileage",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@10.30.0",
+  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "test": "vitest run" },
+  "dependencies": { "react": "^19.2.0", "react-dom": "^19.2.0", "three": "~0.180.0", "zustand": "^5.0.8" },
+  "devDependencies": { "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0", "@types/three": "~0.180.0", "typescript": "~5.9.3", "vite": "^7.3.0", "vitest": "^4.0.0" }
+}

@@ -1,0 +1,21 @@
+export type Phase = 'garage'|'driving'|'paused'|'perk'|'autoTravel'|'station'|'defeat'|'victory'
+export type EnemyKind = 'walker'|'runner'|'brute'
+export type PartId = 'chassis'|'armor'|'tank'|'engine'|'tires'|'suspension'|'bumper'|'efficiency'
+export type PerkId = string
+export type Vec3 = {x:number;y:number;z:number}
+export type Pose = {position:Vec3;yaw:number;roll:number;pitch:number}
+export type DriveInput = {throttle:number;brake:number;steer:number;handbrake:boolean}
+export type Preferences = {muted:boolean;reducedShake:boolean;autoAccelerate:boolean}
+export type SaveV1 = {version:1;scrap:number;parts:Record<PartId,number>;bestDistanceM:number;lifetimeKills:number;completedRuns:number;endlessUnlocked:boolean;preferences:Preferences}
+export type SavePort = {read():string|null;write(serialized:string):void}
+export type PartQuote = {id:PartId;name:string;level:number;maxLevel:number;cost:number|null;currentEffect:string;nextEffect:string|null}
+export type PerkOffer = {id:PerkId;name:string;category:'tank'|'area'|'dps'|'utility';level:number;nextLevel:number;currentEffect:string;nextEffect:string}
+export type ResultView = {outcome:'victory'|'defeat';distanceM:number;kills:Record<EnemyKind,number>;scrapEarned:number;damageDealt:number;damageTaken:number;highestStage:number;perks:Record<PerkId,number>;newDistanceRecord:boolean}
+export type UiSnapshot = {phase:Phase;save:SaveV1;storage:'ok'|'unavailable'|'invalid';run:null|{seed:number;mode:'campaign'|'endless';distanceM:number;finishM:number|null;speedKph:number;stage:number;fuel:number;maxFuel:number;durability:number;maxDurability:number;shield:number;maxShield:number;xp:number;nextXp:number;kills:Record<EnemyKind,number>;perks:Record<PerkId,number>;canEnterStation:boolean;canRecover:boolean};shop:readonly PartQuote[];offer:null|{id:number;cards:readonly PerkOffer[]};station:null|{id:string;nextStage:number;freeRepairApplied:number;repairCost:number|null;rerollCost:number|null;canDepart:boolean};result:ResultView|null}
+export type ChunkView = {id:string;origin:Vec3;sizeM:number;samplesPerSide:number;heights:readonly number[];biome:number;road:readonly {left:Vec3;right:Vec3}[]}
+export type WorldObject = {id:string;kind:EnemyKind|'fuel'|'repair'|'wreck'|'barrier'|'tree'|'building'|'station'|'gate';pose:Pose;scale:Vec3}
+export type SceneFrame = {runId:number|null;phase:Phase;truck:{pose:Pose;velocity:Vec3;parts:SaveV1['parts'];shield:number};chunks:readonly ChunkView[];objects:readonly WorldObject[];fuelFraction:number;engineLoad:number}
+export type GameEvent = {kind:'impact'|'kill'|'pickup'|'perkFx'|'stationArrival'|'lowFuel'|'defeat'|'victory';at?:Vec3;strength?:number;perkId?:PerkId}
+export type GameCommand = {type:'start';seed?:number}|{type:'pause'|'resume'|'garage'|'enterStation'|'recover'|'repair'|'reroll'|'depart'|'endless'|'resetSave'}|{type:'buy';part:PartId}|{type:'choosePerk';offerId:number;perk:PerkId}|{type:'preferences';patch:Partial<Preferences>}
+export type CommandResult = {ok:true}|{ok:false;reason:'phase'|'unavailable'|'unaffordable'|'stale'}
+export type Game = {advance(elapsedSeconds:number,input:DriveInput):void;dispatch(command:GameCommand):CommandResult;getUi():UiSnapshot;subscribeUi(listener:()=>void):()=>void;getScene():SceneFrame;drainEvents():readonly GameEvent[]}
