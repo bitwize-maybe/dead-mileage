@@ -1,0 +1,41 @@
+{
+  "name": "DEAD MILE",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "forwardPorts": [5173],
+  "updateRemoteUserUID": false,
+  "features": {
+    "./features/consumer/runtime-hooks": {
+      "username": "atlas"
+    },
+    "./features/consumer/ssh-trust": {
+      "username": "atlas"
+    },
+    "./features/consumer/hermes-home": {
+      "username": "atlas"
+    },
+    "./features/consumer/agent-runtime": {
+      "username": "atlas"
+    }
+  },
+  "containerEnv": {
+    "OLLAMA_HOST": "http://localhost:11434",
+    "AGENT_SLOT": "${localEnv:AGENT_SLOT:dynamic}",
+    "AGENT_HOST": "${localEnv:AGENT_HOST:}",
+    "AGENT_DOTFILES_REPO": "git@github.com:bitwize-maybe/dotfiles.git"
+  },
+  "runArgs": [
+    "--net=host",
+    "--hostname=dead-mile"
+  ],
+  "mounts": [
+    "source=${localEnv:HOME}/.ssh/known_hosts,target=/run/host-ssh/known_hosts,type=bind,readonly",
+    "source=${localEnv:XDG_RUNTIME_DIR:/run/user/1000}/devcontainer-secrets,target=/run/devcontainer-secrets,type=bind,readonly",
+    "source=${localEnv:HOME}/.config/agents/pki,target=/run/agent-pki,type=bind,readonly"
+  ],
+  "postCreateCommand": "/usr/local/libexec/devcontainer/on-container-create",
+  "postStartCommand": "/usr/local/libexec/devcontainer/on-container-start",
+  "postAttachCommand": "/usr/local/libexec/devcontainer/on-container-attach",
+  "waitFor": "postCreateCommand"
+}
