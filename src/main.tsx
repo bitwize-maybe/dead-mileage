@@ -38,7 +38,7 @@ function boot() {
     prev = now
     if (!document.hidden) {
       game.advance(dt,input.read())
-      const frame = game.getScene(), events = game.drainEvents(), pref = store.getState().save.preferences
+      const frame = game.getRenderScene(), events = game.drainEvents(), pref = store.getState().save.preferences
       renderer.render(frame,events,now / 1000,pref)
       audio.update(frame,events,pref)
     }

@@ -3,3 +3,5 @@ dist/
 coverage/
 .pnpm-store/
 dead-mileage.zip
+reference/
+session.log

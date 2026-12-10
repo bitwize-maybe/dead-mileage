@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { SceneFrame, WorldObject } from '../contracts'
+import type { SceneFrame, VehicleId, WorldObject } from '../contracts'
 
 const steel = 0x41494a, black = 0x212727, rust = 0xa65735, orange = 0xff8437, ivory = 0xe9dec2, yellow = 0xe9bf48, glass = 0x506c70
 const primitives = { box: new T.BoxGeometry(), drum: new T.CylinderGeometry(.5,.5,1,10), spike: new T.ConeGeometry(.5,1,5) }
@@ -25,9 +25,24 @@ export class Model {
   }
 }
 
-export function truckModel(parts:SceneFrame['truck']['parts']) {
+export function truckModel(parts:SceneFrame['truck']['parts'],vehicleId:VehicleId='pickup') {
   const m = new Model(), b = m.box.bind(m), levels:Record<string,number> = parts
   const tire = 1 + .045*(levels.tires || 0), lift = .035*(levels.suspension || 0)
+  if(vehicleId!=='pickup'){
+    const scout=vehicleId==='scout',body=scout?0x607a62:0x9a7045,roof=scout?0xc2c99e:0xc2ad87
+    b(black,0,.62,0,1.8,.34,4.35);b(body,0,1.05,0,2.1,.72,4.55)
+    b(body,0,1.52,scout?-.4:-.9,2,scout?.7:1.05,scout?2.45:2.9)
+    b(glass,0,1.85,scout?.5:.2,1.8,.65,.95,-.15);b(roof,0,scout?2.24:2.55,-.65,2.06,.16,scout?2.7:3.3)
+    if(!scout){b(body,0,2,-1.45,2,1.35,1.8);b(steel,0,2.7,-1.45,2.13,.14,1.9)}
+    for(const s of [-1,1]){
+      for(const z of [-1.52,1.5]){m.piece('drum',black,s*1.04,.52*tire,z,1.08*tire,.43,1.08*tire,0,0,Math.PI/2);m.piece('drum',0x867969,s*1.27,.52*tire,z,.53*tire,.045,.53*tire,0,0,Math.PI/2)}
+      b(0xf8d997,s*.8,1.25,2.3,.46,.25,.07);b(0xc84935,s*.85,1.25,-2.3,.29,.21,.08)
+      if(levels.armor)b(steel,s*1.09,1.2,.26,.12,.49,1.25)
+    }
+    b(levels.bumper?ivory:steel,0,.82,2.4,2.27,.25,.25);b(steel,0,.82,-2.4,2.18,.19,.2)
+    if(levels.tank||levels.fuelTank)b(yellow,1.1,1.55,-1.25,.25,.8,.65)
+    return m.build()
+  }
   b(black,0,.62,0,1.8,.34,4.35); b(rust,0,1+lift,0,2.14,.6,4.65)
   b(0xbb6a40,0,1.34,1.52,2.18,.39,1.6,-.035); b(0xd79c65,-.66,1.56,1.56,.19,.035,1.42,-.035)
   b(glass,0,1.82,.29,1.93,.89,1.3,-.12); b(ivory,0,2.3,.19,2.1,.14,1.49)
@@ -72,10 +87,32 @@ export function objectModel(kind:WorldObject['kind']) {
       b(rust,0,.63,0,1.98,.65,4.1,.045); b(steel,-.1,1.18,-.34,1.65,.71,1.86,.13,0,.12); b(0x935736,-.15,1.56,-.44,1.72,.12,1.76,.13,0,.12)
       for(const s of [-1,1]) for(const z of [-1.27,1.24]) m.piece('drum',black,s*.93,.37,z,.79,.26,.79,0,0,1.57)
       break
-    case 'barrier':
-      b(0x898979,0,.24,0,3.3,.48,1.05); b(0x9b9b88,0,.77,0,3,.78,.62); for(let i=-2;i<=2;i++) b(i%2?black:yellow,i*.48,.86,0,.29,.55,.64,0,0,-.35)
+    case 'barrier': {
+      const brickColors = [0x9d4535, 0xbc5b42, 0x803c32, 0xcb7050, 0xa34d3c]
+      const mortar = 0x948677
+      for (let course=0;course<3;course++) {
+        const count = 5-course, y = .125+course*.27, depth = .49-course*.06
+        if (course>0) b(mortar,0,y-.135,0,count*.65-.11,.037,depth*2-.06)
+        for (const side of [-1,1]) {
+          for (let brick=0;brick<count;brick++) {
+            const x = (brick-(count-1)/2)*.66
+            const color = brickColors[(brick+2*course+(side>0?1:0))%brickColors.length]
+            b(color,x,y,side*(depth/2+.015),.63,.25,depth)
+          }
+        }
+      }
+      b(0xb65a43,-.44,.925,-.1,.64,.24,.46,.08,.23,-.16)
+      b(0x924234,.24,.98,.08,.52,.24,.4,-.14,-.27,.22)
+      b(0xc87352,-1.15,.38,.31,.29,.21,.36,.19,-.25,-.2)
+      b(0xa34d3c,1.19,.4,-.25,.36,.23,.39,-.21,.36,.16)
       break
+    }
     case 'tree':
+      m.piece('spike',0x625746,0,1.7,0,.76,3.4,.76)
+      m.piece('spike',0x566749,0,2.85,0,3.4,2.5,3.15)
+      m.piece('spike',0x667750,.08,3.87,-.1,2.6,2.25,2.45,0,.45)
+      break
+    case 'deadTree':
       m.piece('spike',0x625746,0,2.5,0,.73,5,.79,0,0,.06); for(const s of [-1,1]) { b(0x655b49,s*.49,2.77,s*.12,.19,1.92,.22,.28,0,-s*.55); b(0x645b48,s*.89,3.53,s*.31,.11,1.25,.13,-.39,0,s*.19) }
       break
     case 'building':

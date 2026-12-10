@@ -34,7 +34,7 @@ function creditRoute(intervals:Run['creditedRoute'],start:number,end:number){
 }
 
 export function settleRoadStep(r:Run,save:SaveV1,prior:Vec3,emit:(event:GameEvent)=>void,dt:number){
-  const hits=contacts(r,save,emit,dt),outcome=roadOutcome(r,prior.z),before=r.distanceM
+  const hits=contacts(r,save,emit,dt,prior),outcome=roadOutcome(r,prior.z),before=r.distanceM
   const p=r.truck.pose.position,previous=r.land.progress(prior.z),current=r.land.progress(p.z)
   const inside=(position:Vec3)=>Math.abs(position.x-roadX(r.seed,position.z))<=progressCorridorHalfWidth
   if(outcome==='victory'){

@@ -53,7 +53,8 @@ export function createInput(game: Game) {
       const held = (a: string, b: string) => keys.has(a) || keys.has(b)
       const active = (...values: Pedal[]) => Array.from(pedals.values()).some(p => values.includes(p))
       const brake = held('KeyS', 'ArrowDown') || active('brake')
-      return { throttle: Number(held('KeyW', 'ArrowUp') || active('throttle')), brake: Number(brake), steer: steering || Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')), handbrake: keys.has('Space') || active('handbrake') }
+      const steer = -steering || Number(held('KeyA', 'ArrowLeft')) - Number(held('KeyD', 'ArrowRight'))
+      return { throttle: Number(held('KeyW', 'ArrowUp') || active('throttle')), brake: Number(brake), steer, handbrake: keys.has('Space') || active('handbrake') }
     },
     dispose() { reset(); unsubscribe(); abort.abort() }
   }

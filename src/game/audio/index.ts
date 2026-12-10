@@ -32,6 +32,7 @@ function voiceBank(ctx:AudioContext) {
     if(preferences.muted || ctx.state!=='running')return
     const alarm=()=>{tone(650,635,.11,'square',.065,0,true); tone(650,635,.11,'square',.06,.2,true); nextAlarm=t+3.5}
     for(const e of events) {
+      if(e.kind==='perkFx'&&e.perkId==='trail-ground')continue
       if((last.get(e.kind)??-1)>t-.085) continue
       last.set(e.kind,t)
       switch(e.kind){
