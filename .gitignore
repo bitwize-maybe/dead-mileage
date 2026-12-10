@@ -5,3 +5,5 @@ coverage/
 dead-mileage.zip
 reference/
 session.log
+logs/
+WORKLOG.md
