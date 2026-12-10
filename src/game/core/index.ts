@@ -3,7 +3,7 @@ import type {CommandResult,DriveInput,Game,GameCommand,GameEvent,Phase,ResultVie
 import {freshSave,load} from '../persistence'
 import {canReroll,draw,shop,value} from '../progression'
 import {drive,maxFuel,maxHull,recover,stop} from '../vehicle'
-import {distance,emergencyStation,finishM,heading,height,object,roadX,upcomingStation} from '../world'
+import {distance,finishM,heading,height,object,roadX,upcomingStation} from '../world'
 import {cleared,rewards} from './combat'
 import {newRun} from './run'
 import type {Run} from './run'
@@ -45,6 +45,12 @@ export function createGame(options:{storage?:SavePort}={}):Game{
     const current=upcomingStation(a.seed,z),earlier=upcomingStation(a.seed,z-stationEntryDistanceM)
     return (current.id===earlier.id?[current]:[earlier,current]).filter(bay=>!a.used.has(bay.id)&&(a.mode==='endless'||bay.pose.position.z<finishM))
   }
+  function towDestination(a:Run){
+    const z=a.truck.pose.position.z
+    let bay=upcomingStation(a.seed,z)
+    while(bay.pose.position.z<=z||a.used.has(bay.id))bay=upcomingStation(a.seed,bay.pose.position.z+17)
+    return a.mode==='campaign'&&bay.pose.position.z>=finishM?null:bay
+  }
   function nearby(a:Run){
     if(atServicedBay(a))return null
     return stationCandidates(a).find(bay=>distance(a.truck.pose.position,bay.pose.position)<stationEntryDistanceM)??null
@@ -66,11 +72,11 @@ export function createGame(options:{storage?:SavePort}={}):Game{
     if(!a.counted){save.completedRuns++;a.counted=true}if(outcome==='victory')save.endlessUnlocked=true
     save.bestDistanceM=Math.max(save.bestDistanceM,a.distanceM);persist();emit({kind:outcome})
   }
-  function arrive(a:Run,bay:WorldObject){
+  function arrive(a:Run,bay:WorldObject,paidTow=false){
     if(a.used.has(bay.id))return
     a.used.add(bay.id);a.bay=bay;a.clearedBays.push({...bay.pose.position});a.mobs.clear(bay.pose.position)
     a.creditsAwarded=0
-    if(a.checkpointProgressM-a.lastRewardProgressM>=checkpointRewardDistanceM){
+    if(!paidTow&&a.checkpointProgressM-a.lastRewardProgressM>=checkpointRewardDistanceM){
       a.lastRewardProgressM=a.checkpointProgressM;a.creditsAwarded=checkpointCredits
       a.wavesCompleted++;a.creditsEarned+=checkpointCredits;save.lifetimeWavesCompleted++;save.credits+=checkpointCredits
     }
@@ -87,18 +93,21 @@ export function createGame(options:{storage?:SavePort}={}):Game{
       const x=a.from.x+(dest.x-a.from.x)*f,z=a.from.z+(dest.z-a.from.z)*f
       t.velocity={x:(x-p.x)/dt,y:0,z:(z-p.z)/dt};t.pose.yaw=Math.atan2(dest.x-a.from.x,dest.z-a.from.z);p.x=x;p.z=z;p.y=height(a.seed,x,z);a.land.update(p)
       a.remains.reset();a.remains.prune(p)
-      if(a.travel>=1)arrive(a,a.bay);return
+      if(a.travel>=1)arrive(a,a.bay,true);return
     }
     const before={...p},oldScrap=save.scrap,priorDistanceM=a.distanceM
     a.fuel=Math.max(0,a.fuel-drive(t,a.seed,save.parts,input,save.preferences.autoAccelerate,dt));a.land.update(p);a.mobs.update(p,a.stage,dt)
     const priorRemains=a.remains.getView()
     const outcome=settleRoadStep(a,save,before,emit,dt)
-    a.remains.update(t.pose,t.velocity,t.speed,factor=>{t.speed*=factor;t.velocity.x*=factor;t.velocity.z*=factor},priorRemains)
+    for(const at of a.remains.update(t.pose,t.velocity,t.speed,factor=>{t.speed*=factor;t.velocity.x*=factor;t.velocity.z*=factor},priorRemains))emit({kind:'perkFx',perkId:'remains-pop',at})
     if(outcome==='defeat'||outcome==='victory'){finish(a,outcome);return}
     a.checkpointProgressM+=Math.max(0,a.distanceM-priorDistanceM)
-    if(outcome==='autoTravel'){
+    if(outcome==='outOfFuel'){
       if(oldScrap!==save.scrap)persist()
-      phase='autoTravel';a.travel=0;a.from={...p};a.bay=emergencyStation(a.seed,p,a.mode==='campaign',a.stage,a.used);stop(t);return
+      const bay=towDestination(a)
+      stop(t)
+      if(save.credits<1||!bay){finish(a,'defeat');return}
+      a.bay=bay;phase='outOfFuel';return
     }
     rewards(a,save,dt,emit);if(oldScrap!==save.scrap)persist()
     if(a.fuel<maxFuel(save.parts)*.18&&!a.low){a.low=true;emit({kind:'lowFuel'})}else if(a.fuel>maxFuel(save.parts)*.22)a.low=false
@@ -128,6 +137,14 @@ export function createGame(options:{storage?:SavePort}={}):Game{
         if(phase!=='garage')return fail('phase')
         if(!save.ownedVehicleIds.includes(c.vehicleId))return fail('unavailable')
         save.selectedVehicleId=c.vehicleId;persist();break
+      case 'acceptTow':
+        if(!a||phase!=='outOfFuel')return fail('phase')
+        if(!a.bay)return fail('unavailable')
+        if(save.credits<1)return fail('unaffordable')
+        save.credits--;persist();a.travel=0;a.from={...a.truck.pose.position};phase='autoTravel';break
+      case 'declineTow':
+        if(!a||phase!=='outOfFuel')return fail('phase')
+        finish(a,'defeat');break
       case 'recover':if(!a||phase!=='driving')return fail('phase');if(!canRecover(a))return fail('unavailable');recover(a.truck,a.seed,a.mode==='campaign'?Math.min(finishM-12,a.truck.pose.position.z):a.truck.pose.position.z);a.land.update(a.truck.pose.position);a.remains.reset(a.truck.pose);a.remains.prune(a.truck.pose.position);break
       case 'enterStation':{if(!a||phase!=='driving')return fail('phase');const bay=nearby(a);if(!bay)return fail('unavailable');arrive(a,bay);break}
       case 'repair':if(!a||phase!=='station')return fail('phase');if(a.durability>=maxHull(save.parts))return fail('unavailable');if(save.scrap<75)return fail('unaffordable');save.scrap-=75;a.durability=maxHull(save.parts);persist();break

@@ -208,7 +208,7 @@ export function createGrass(scene:T.Scene):{update(frame:RenderSceneFrame,dt:num
     run=frame.runId;phase=frame.phase;snap=frame.cameraSnapId
     if(phase==='garage'||run===null){clear();return}
 
-    const step=phase==='paused'||phase==='perk'?0:Math.min(.1,Math.max(0,dt))
+    const step=Math.min(.1,Math.max(0,dt))
     windTime.value+=step
     const active=new Set(frame.chunks.map(c=>c.id))
     for(const [id,tile] of tiles)if(!active.has(id)){release(tile);tiles.delete(id)}

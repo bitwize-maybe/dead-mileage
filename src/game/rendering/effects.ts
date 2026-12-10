@@ -19,7 +19,7 @@ function makeTexture(width:number,height:number,paint:(ctx:CanvasRenderingContex
   return new T.CanvasTexture(canvas)
 }
 
-export function createWeaponEffects(scene:T.Scene):{update(events:readonly GameEvent[],dt:number,frozen:boolean):void;breakTrail():void;reset():void;dispose():void} {
+export function createWeaponEffects(scene:T.Scene):{update(events:readonly GameEvent[],dt:number):void;breakTrail():void;reset():void;dispose():void} {
   const group=new T.Group()
   scene.add(group)
   const streak=new T.BoxGeometry(), flare=new T.IcosahedronGeometry(1,0)
@@ -234,12 +234,11 @@ export function createWeaponEffects(scene:T.Scene):{update(events:readonly GameE
     lastWheelTime=time
   }
 
-  function update(events:readonly GameEvent[],dt:number,frozen:boolean) {
+  function update(events:readonly GameEvent[],dt:number) {
     if(disposed) return
-    if(!frozen) {
-      const elapsed=Math.max(0,dt)
-      time+=elapsed
-      for(const tick of tickers) tick(elapsed)
+    if(dt>0) {
+      time+=dt
+      for(const tick of tickers) tick(dt)
     }
     let flames:FlameTarget[]|undefined
     for(const event of events) {

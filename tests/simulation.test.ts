@@ -87,13 +87,15 @@ test('enemy contact follows the rotated truck footprint, not its center distance
   expect(hits).toHaveLength(1);expect(hits[0].e).toBe(e);expect(hits[0].n).toBeCloseTo(42);expect(r.durability).toBe(97)
 })
 test('protected arrival refills once and requires one choice and deliberate departure',()=>{
-  const storage=port(JSON.stringify({...freshSave(),scrap:50})),game=createGame({storage});game.dispatch({type:'start',seed:7})
+  const storage=port(JSON.stringify({...freshSave(),scrap:50,credits:1})),game=createGame({storage});game.dispatch({type:'start',seed:7})
   for(let i=0;i<2200&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
-  expect(game.getUi().phase).toBe('autoTravel');const before=game.getUi().run!
+  expect(game.getUi().phase).toBe('outOfFuel');const before=game.getUi().run!
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:true});expect(game.getUi().save.credits).toBe(0)
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:false,reason:'phase'});expect(game.getUi().save.credits).toBe(0)
   for(let i=0;i<22;i++)game.advance(.2,gas)
   const u=game.getUi();expect(u.phase).toBe('station');expect(u.run?.kills).toEqual(before.kills);expect(u.run?.stage).toBe(0);expect(u.run?.fuel).toBe(100)
   expect(game.getScene().truck.pose.position.z).toBeGreaterThan(95);expect(u.run?.distanceM).toBe(before.distanceM)
-  expect(u.station?.creditsAwarded).toBe(0);expect(u.run?.wavesCompleted).toBe(0);expect(u.run?.creditsEarned).toBe(0)
+  expect(u.station?.id).toBe('bay:750');expect(u.station?.creditsAwarded).toBe(0);expect(u.run?.wavesCompleted).toBe(0);expect(u.run?.creditsEarned).toBe(0)
   expect(u.save.credits).toBe(0);expect(u.save.lifetimeWavesCompleted).toBe(0)
   expect(createGame({storage}).getUi().save).toEqual(u.save)
   expect(game.dispatch({type:'depart'}).ok).toBe(false)
@@ -106,23 +108,92 @@ test('protected arrival refills once and requires one choice and deliberate depa
   const next=rerolled.offer!
   game.dispatch({type:'choosePerk',offerId:next.id,perk:next.cards[0].id});game.dispatch({type:'depart'});expect(game.getUi().run?.stage).toBe(1);expect(game.dispatch({type:'depart'}).ok).toBe(false)
 })
-test('repeated idle emergency arrivals still service the vehicle without rewarding progress',()=>{
-  const storage=port(),game=createGame({storage});game.dispatch({type:'start',seed:7})
+test('repeated paid recoveries each cost one credit without rewarding progress',()=>{
+  const storage=port(JSON.stringify({...freshSave(),credits:2})),game=createGame({storage});game.dispatch({type:'start',seed:7})
   for(let arrival=0;arrival<2;arrival++){
     for(let i=0;i<2300&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
-    expect(game.getUi().phase).toBe('autoTravel')
-    const before=game.getUi().run!
+    expect(game.getUi().phase).toBe('outOfFuel')
+    const before=game.getUi().run!,credits=game.getUi().save.credits
+    expect(game.dispatch({type:'acceptTow'})).toEqual({ok:true})
+    expect(game.getUi().save.credits).toBe(credits-1)
+    expect(game.dispatch({type:'acceptTow'})).toEqual({ok:false,reason:'phase'})
     for(let i=0;i<22;i++)game.advance(.2,idle)
     const ui=game.getUi()
     expect(ui.phase).toBe('station');expect(ui.run?.fuel).toBe(ui.run?.maxFuel)
+    expect(ui.station?.id).toBe(`bay:${750*(arrival+1)}`);expect(ui.result).toBeNull()
     expect(ui.run?.distanceM).toBe(before.distanceM);expect(ui.station?.creditsAwarded).toBe(0)
     expect(ui.run?.wavesCompleted).toBe(0);expect(ui.run?.creditsEarned).toBe(0)
-    expect(ui.save.credits).toBe(0);expect(ui.save.lifetimeWavesCompleted).toBe(0)
+    expect(ui.save.credits).toBe(credits-1);expect(ui.save.lifetimeWavesCompleted).toBe(0)
     expect(createGame({storage}).getUi().save).toEqual(ui.save)
     const offer=ui.offer!
     expect(game.dispatch({type:'choosePerk',offerId:offer.id,perk:offer.cards[0].id})).toEqual({ok:true})
     expect(game.dispatch({type:'depart'})).toEqual({ok:true})
   }
+})
+test('empty fuel without credits ends the run without charging',()=>{
+  const storage=port(),game=createGame({storage});game.dispatch({type:'start',seed:7})
+  for(let i=0;i<2300&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
+  const ui=game.getUi()
+  expect(ui.phase).toBe('defeat');expect(ui.result?.outcome).toBe('defeat')
+  expect(ui.save.credits).toBe(0);expect(ui.save.completedRuns).toBe(1)
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:false,reason:'phase'})
+  expect(createGame({storage}).getUi().save).toEqual(ui.save)
+})
+test('a later recovery cannot overdraw credits',()=>{
+  const storage=port(JSON.stringify({...freshSave(),credits:1})),game=createGame({storage});game.dispatch({type:'start',seed:7})
+  for(let i=0;i<2300&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
+  expect(game.getUi().phase).toBe('outOfFuel')
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:true});expect(game.getUi().save.credits).toBe(0)
+  for(let i=0;i<22;i++)game.advance(.2,idle)
+  const offer=game.getUi().offer!
+  expect(game.dispatch({type:'choosePerk',offerId:offer.id,perk:offer.cards[0].id})).toEqual({ok:true})
+  expect(game.dispatch({type:'depart'})).toEqual({ok:true})
+  for(let i=0;i<2300&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
+  expect(game.getUi().phase).toBe('defeat');expect(game.getUi().save.credits).toBe(0)
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:false,reason:'phase'})
+  expect(createGame({storage}).getUi().save).toEqual(game.getUi().save)
+})
+test('empty fuel beyond the final scheduled bay ends the run without spending credits',()=>{
+  const storage=port(JSON.stringify({...freshSave(),credits:2})),game=createGame({storage});game.dispatch({type:'start',seed:7})
+  for(let i=0;i<2300&&game.getUi().phase==='driving'&&game.getUi().run!.fuel>.1;i++)game.advance(.2,idle)
+  expect(game.getUi().phase).toBe('driving')
+  const truck=game.getScene().truck
+  truck.pose.position.x=52;truck.pose.position.z=4990;truck.velocity.z=0
+  for(let i=0;i<30&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
+  const ui=game.getUi()
+  expect(ui.phase).toBe('defeat');expect(ui.result?.outcome).toBe('defeat')
+  expect(ui.save.credits).toBe(2);expect(ui.save.completedRuns).toBe(1)
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:false,reason:'phase'})
+  expect(createGame({storage}).getUi().save).toEqual(ui.save)
+})
+test('declining recovery ends the run without spending credits',()=>{
+  const storage=port(JSON.stringify({...freshSave(),credits:2})),game=createGame({storage});game.dispatch({type:'start',seed:7})
+  for(let i=0;i<2300&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
+  expect(game.getUi().phase).toBe('outOfFuel')
+  expect(game.dispatch({type:'declineTow'})).toEqual({ok:true})
+  const ui=game.getUi()
+  expect(ui.phase).toBe('defeat');expect(ui.result?.outcome).toBe('defeat')
+  expect(ui.save.credits).toBe(2);expect(ui.save.completedRuns).toBe(1)
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:false,reason:'phase'})
+  expect(createGame({storage}).getUi().save).toEqual(ui.save)
+})
+test('paid recovery does not award a wave after qualifying controlled progress',()=>{
+  const storage=port(JSON.stringify({...freshSave(),credits:1})),game=createGame({storage});game.dispatch({type:'start',seed:7})
+  for(let i=0;i<2300&&game.getUi().phase==='driving'&&game.getUi().run!.fuel>.1;i++)game.advance(.2,idle)
+  expect(game.getUi().phase).toBe('driving')
+  const truck=game.getScene().truck,dt=1/60
+  truck.pose.position.x=32;truck.pose.position.z=590
+  truck.velocity.z=150/dt/(1-dt*(1.9+9))
+  game.advance(dt,idle)
+  truck.pose.position.x=52;truck.velocity.z=0
+  for(let i=0;i<2300&&game.getUi().phase==='driving';i++)game.advance(.2,idle)
+  expect(game.getUi().phase).toBe('outOfFuel');expect(game.getUi().run!.distanceM).toBeGreaterThanOrEqual(150)
+  expect(game.dispatch({type:'acceptTow'})).toEqual({ok:true})
+  for(let i=0;i<22;i++)game.advance(.2,idle)
+  const ui=game.getUi()
+  expect(ui.phase).toBe('station');expect(ui.station?.creditsAwarded).toBe(0)
+  expect(ui.run?.wavesCompleted).toBe(0);expect(ui.run?.creditsEarned).toBe(0)
+  expect(ui.save.credits).toBe(0);expect(ui.save.lifetimeWavesCompleted).toBe(0)
 })
 test('checkpoint credits require at least 150 meters of new controlled route',()=>{
   for(const [distance,award] of [[149.99,0],[150,1]] as const){
@@ -144,13 +215,13 @@ test('checkpoint credits require at least 150 meters of new controlled route',()
 })
 test('destruction overrides finish, and a valid finish overrides empty fuel',()=>{
   const r=newRun(9,freshSave());r.truck.pose.position={x:roadX(9,5000),y:0,z:5000.1};r.fuel=0
-  expect(roadOutcome(r,4999.9)).toBe('victory');r.durability=0;expect(roadOutcome(r,4999.9)).toBe('defeat');r.durability=1;r.truck.pose.position.x+=20;expect(roadOutcome(r,4999.9)).toBe('autoTravel')
+  expect(roadOutcome(r,4999.9)).toBe('victory');r.durability=0;expect(roadOutcome(r,4999.9)).toBe('defeat');r.durability=1;r.truck.pose.position.x+=20;expect(roadOutcome(r,4999.9)).toBe('outOfFuel')
 })
 test('final player impacts pay out on victory, defeat and fuel depletion',()=>{
   const cases=[
     {outcome:'victory',z:5000.1,fuel:0,hull:10},
     {outcome:'defeat',z:5000.1,fuel:0,hull:3},
-    {outcome:'autoTravel',z:110,fuel:0,hull:10},
+    {outcome:'outOfFuel',z:110,fuel:0,hull:10},
   ]
   for(const {outcome,z,fuel,hull} of cases){
     const save=freshSave(),r=newRun(9,save),x=roadX(r.seed,z),events:string[]=[]
@@ -205,7 +276,7 @@ test('last controlled distance heals on empty fuel without overriding lethal imp
     r.truck.pose.position={x,y:0,z};r.truck.speed=20
     r.mobs.active.set('contact',{kind:'walker',max:30,hp:30,touch:false,contactTime:0,clock:0,view:object(r.seed,'contact','walker',x,z)})
     const outcome=settleRoadStep(r,save,{x:roadX(r.seed,108),y:0,z:108},silent,1/60)
-    expect(outcome).toBe(lethal?'defeat':'autoTravel')
+    expect(outcome).toBe(lethal?'defeat':'outOfFuel')
     expect(r.distanceM).toBeGreaterThan(100);expect(r.durability).toBe(lethal?0:48)
   }
 })

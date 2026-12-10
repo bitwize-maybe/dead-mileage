@@ -6,6 +6,7 @@ export const forestDriveLimit=41
 const roadCenterX=32,stationOffset=14,stationSpacing=750,flatHalfWidth=24
 const roadsideSlots=4
 const stationClearance=32
+const baseFuelChance=.48,bonusFuelChance=baseFuelChance*.75
 export const distance=(a:Vec3,b:Vec3)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const pose=(x:number,y:number,z:number,yaw=0):Pose=>({position:{x,y,z},yaw,roll:0,pitch:0})
 export const roadX=(_seed:number,_z:number)=>roadCenterX
@@ -110,7 +111,12 @@ export function world(seed:number){
           const pickupRandom=randomStream(tileSeed^0x2d98c531),sz=z+32
           if(j%3===2){
             const side=pickupRandom()<.5?-1:1
-            objects.push(object(seed,`${id}:p`,pickupRandom()<.48?'fuel':'repair',roadCenterX+side*(pickupRandom()<.2?9:2),sz))
+            const kind=pickupRandom()<baseFuelChance?'fuel':'repair'
+            const offset=pickupRandom()<.2&&!(side>0&&nearStation(sz))?9:2
+            objects.push(object(seed,`${id}:p`,kind,roadCenterX+side*offset,sz))
+          }else if(j%3===1&&pickupRandom()<bonusFuelChance){
+            const side=pickupRandom()<.5||nearStation(sz)?-1:1
+            objects.push(object(seed,`${id}:bonusFuel`,'fuel',roadCenterX+side*9,sz))
           }
         }
         tile={chunk:{id,origin:{x,y:0,z},sizeM:64,samplesPerSide:9,heights,biome,road},objects};cache.set(id,tile)

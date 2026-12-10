@@ -1,4 +1,4 @@
-export type Phase = 'garage'|'driving'|'paused'|'perk'|'autoTravel'|'station'|'defeat'|'victory'
+export type Phase = 'garage'|'driving'|'paused'|'perk'|'outOfFuel'|'autoTravel'|'station'|'defeat'|'victory'
 export type EnemyKind = 'walker'|'runner'|'brute'
 export type PartId = 'chassis'|'armor'|'tank'|'engine'|'tires'|'suspension'|'bumper'|'efficiency'
 export type PerkId = string
@@ -25,6 +25,6 @@ export type RemainsView = Readonly<{pools:readonly BloodPoolView[];parts:readonl
 export type SceneFrame = {runId:number|null;phase:Phase;truck:{pose:Pose;velocity:Vec3;parts:SaveV1['parts'];shield:number;vehicleId:VehicleId};chunks:readonly ChunkView[];objects:readonly WorldObject[];remains:RemainsView;fuelFraction:number;engineLoad:number}
 export type RenderSceneFrame = SceneFrame & {cameraSnapId:number}
 export type GameEvent = {kind:'impact'|'kill'|'pickup'|'perkFx'|'stationArrival'|'lowFuel'|'defeat'|'victory';at?:Vec3;strength?:number;perkId?:PerkId;attack?:{from:Vec3;to:Vec3;targetId:string};critical?:boolean;wheels?:readonly [Vec3,Vec3]}
-export type GameCommand = {type:'start';seed?:number}|{type:'pause'|'resume'|'garage'|'enterStation'|'recover'|'repair'|'reroll'|'depart'|'endless'|'resetSave'}|{type:'buy';part:PartId}|{type:'buyVehicle'|'selectVehicle';vehicleId:VehicleId}|{type:'choosePerk';offerId:number;perk:PerkId}|{type:'preferences';patch:Partial<Preferences>}
+export type GameCommand = {type:'start';seed?:number}|{type:'pause'|'resume'|'garage'|'enterStation'|'recover'|'repair'|'reroll'|'depart'|'endless'|'resetSave'|'acceptTow'|'declineTow'}|{type:'buy';part:PartId}|{type:'buyVehicle'|'selectVehicle';vehicleId:VehicleId}|{type:'choosePerk';offerId:number;perk:PerkId}|{type:'preferences';patch:Partial<Preferences>}
 export type CommandResult = {ok:true}|{ok:false;reason:'phase'|'unavailable'|'unaffordable'|'stale'}
 export type Game = {advance(elapsedSeconds:number,input:DriveInput):void;dispatch(command:GameCommand):CommandResult;getUi():UiSnapshot;subscribeUi(listener:()=>void):()=>void;getScene():SceneFrame;getRenderScene():RenderSceneFrame;drainEvents():readonly GameEvent[]}

@@ -6,6 +6,7 @@ const maxDistance=200,markSpacing=.8,trailLength=8
 const halfWidth=1.3,halfLength=2.5,contactGap=.16
 const truckReach=Math.hypot(halfWidth,halfLength)
 const sweepSpacing=.25,recoveryStep=.12,slideDamping=.88,maxSlide=.12,minSlide=.002
+const partPopDistance=75,popPoolRadius=.65
 const partRadii:Record<RemainsPartView['kind'],number>={body:.9,head:.4,limb:.32}
 const ground=(seed:number,x:number,z:number):Vec3=>({x,y:height(seed,x,z),z})
 const freezePosition=(position:Vec3)=>Object.freeze(position)
@@ -30,6 +31,7 @@ export function createRemains(seed:number,initialPose?:Pose){
   const trail=[0,0],spacing=[0,0]
   let contacts=new Map<string,boolean>()
   const slides=new Map<string,Planar>()
+  const partDrag=new Map<string,number>()
   const publish=(pools:RemainsView['pools'],parts:RemainsView['parts'],marks:RemainsView['marks'])=>{
     view=Object.freeze({pools:Object.freeze(pools),parts:Object.freeze(parts),marks:Object.freeze(marks)})
   }
@@ -37,6 +39,7 @@ export function createRemains(seed:number,initialPose?:Pose){
     const ids=new Set(parts.map(part=>part.id))
     for(const id of slides.keys())if(!ids.has(id))slides.delete(id)
     for(const id of contacts.keys())if(!ids.has(id))contacts.delete(id)
+    for(const id of partDrag.keys())if(!ids.has(id))partDrag.delete(id)
   }
   const reset=(pose?:Pose)=>{anchor=pose&&{...pose,position:{...pose.position}};trail.fill(0);spacing.fill(0);contacts.clear();slides.clear()}
   const prune=(position:Vec3)=>{
@@ -67,14 +70,15 @@ export function createRemains(seed:number,initialPose?:Pose){
     if(retained.length<parts.length)retainPartState(retained)
     publish([...view.pools,pool].slice(-128),retained,view.marks)
   }
-  const update=(pose:Pose,velocity:{x:number;z:number},speed:number,slow:(factor:number)=>void,priorView:RemainsView=view)=>{
+  const update=(pose:Pose,velocity:{x:number;z:number},speed:number,slow:(factor:number)=>void,priorView:RemainsView=view):Vec3[]=>{
+    const popped:Vec3[]=[],popPools:RemainsView['pools'][number][]=[]
     const position=pose.position
     prune(position)
     const previous=anchor
     anchor={...pose,position:{...position}}
-    if(!previous)return
+    if(!previous)return popped
     const dx=position.x-previous.position.x,dz=position.z-previous.position.z,length=Math.hypot(dx,dz)
-    if(length>10){reset(pose);return}
+    if(length>10){reset(pose);return popped}
     const nextContacts=new Map<string,boolean>()
     const priorParts=new Set(priorView.parts.map(part=>part.id)),priorPools=new Set(priorView.pools.map(pool=>pool.id))
     const turn=Math.atan2(Math.sin(pose.yaw-previous.yaw),Math.cos(pose.yaw-previous.yaw))
@@ -87,16 +91,18 @@ export function createRemains(seed:number,initialPose?:Pose){
       return {x:previous.position.x+dx*f,z:previous.position.z+dz*f,sin:Math.sin(yaw),cos:Math.cos(yaw)}
     })
     let partsChanged=false
-    const parts=view.parts.map(part=>{
-      if(!priorParts.has(part.id))return part
+    const parts:RemainsPartView[]=[]
+    for(const part of view.parts){
       const radius=partRadii[part.kind]*part.scale
       const slide=slides.get(part.id),wasTouching=contacts.has(part.id)
-      if(!slide&&distance(part.position,previous.position)>length+truckReach+radius+contactGap)return part
+      if(!priorParts.has(part.id)||(!slide&&distance(part.position,previous.position)>length+truckReach+radius+contactGap)){parts.push(part);continue}
       let {x,z}=part.position,hit=false
+      let dragged=partDrag.get(part.id)??0
       const slideStepX=(slide?.x??0)/steps,slideStepZ=(slide?.z??0)/steps
       let slideX=(slide?.x??0)*slideDamping,slideZ=(slide?.z??0)*slideDamping
       for(let i=0;i<=steps;i++){
         const truck=samples[i]
+        const previousDepth=i>0?partContact(x,z,radius,samples[i-1]).depth:-Infinity
         if(i>0){x+=slideStepX;z+=slideStepZ}
         const contact=partContact(x,z,radius,truck)
         const penetrating=contact.depth>1e-8
@@ -108,7 +114,14 @@ export function createRemains(seed:number,initialPose?:Pose){
         const drag=moving?Math.min(1,.4+Math.max(0,contact.depth)/.08)*.3:0
         const tangentX=(motionX-normalMotion*contact.x)*drag,tangentZ=(motionZ-normalMotion*contact.z)*drag
         const push=Math.min(Math.max(0,contact.depth),pushLimit)
+        if(moving){
+          const slideInContact=previousDepth>=-contactGap&&contact.depth>=-contactGap
+          const truckPush=Math.min(push,Math.max(0,contact.depth-partContact(x,z,radius,samples[i-1]).depth))
+          const creditedPush=slideInContact?push:truckPush
+          dragged+=Math.hypot((slideInContact?slideStepX:0)+contact.x*creditedPush+tangentX,(slideInContact?slideStepZ:0)+contact.z*creditedPush+tangentZ)
+        }
         x+=contact.x*push+tangentX;z+=contact.z*push+tangentZ
+        if(dragged>=partPopDistance)break
         const normalSlide=slideX*contact.x+slideZ*contact.z
         const impulse=Math.max(normalSlide,0,normalMotion*steps*.35)-normalSlide
         slideX+=contact.x*impulse+tangentX*.35
@@ -116,23 +129,33 @@ export function createRemains(seed:number,initialPose?:Pose){
       }
       let slowed=contacts.get(part.id)??false
       if(hit&&!slowed&&Math.hypot(velocity.x,velocity.z)>=3&&Math.abs(speed)>=3){slow(.9);slowed=true}
+      if(dragged>=partPopDistance){
+        const at=freezePosition(ground(seed,x,z))
+        popped.push(at)
+        popPools.push(Object.freeze({id:`pop:${part.id}`,position:at,radius:popPoolRadius}))
+        partDrag.delete(part.id);slides.delete(part.id)
+        partsChanged=true
+        continue
+      }
+      if(dragged>0)partDrag.set(part.id,dragged)
       if((hit||contacts.has(part.id))&&partContact(x,z,radius,samples[steps]).depth>=-contactGap)nextContacts.set(part.id,slowed)
       const slideLength=Math.hypot(slideX,slideZ)
       if(slideLength>=minSlide){
         const factor=Math.min(1,maxSlide/slideLength)
         slides.set(part.id,{x:slideX*factor,z:slideZ*factor})
       }else slides.delete(part.id)
-      if(x===part.position.x&&z===part.position.z)return part
+      if(x===part.position.x&&z===part.position.z){parts.push(part);continue}
       partsChanged=true
-      return Object.freeze({...part,position:freezePosition(ground(seed,x,z))})
-    })
+      parts.push(Object.freeze({...part,position:freezePosition(ground(seed,x,z))}))
+    }
     contacts=nextContacts
     if(partsChanged){
       const retained=parts.filter(part=>distance(part.position,position)<=maxDistance)
       if(retained.length!==parts.length)retainPartState(retained)
-      publish(view.pools,retained,view.marks)
+      const pools=popPools.length?[...view.pools,...popPools].slice(-128):view.pools
+      publish(pools,retained,view.marks)
     }
-    if(length<1e-6)return
+    if(length<1e-6)return popped
     const sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw),marks=[...view.marks]
     const count=Math.max(1,Math.ceil(length/.25)),step=length/count
     for(let i=1;i<=count;i++){
@@ -151,6 +174,7 @@ export function createRemains(seed:number,initialPose?:Pose){
       }
     }
     if(marks.length!==view.marks.length)publish(view.pools,view.parts,marks.slice(-512))
+    return popped
   }
   return {getView:()=>view,spawn,update,prune,reset}
 }

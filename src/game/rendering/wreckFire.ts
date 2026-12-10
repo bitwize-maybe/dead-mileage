@@ -89,7 +89,7 @@ export function createWreckFire(scene: T.Scene) {
     }
     for (const batch of batches) batch.count = 0
     if (frame.phase !== 'garage') {
-      if (frame.phase !== 'paused' && frame.phase !== 'perk') clock += dt
+      clock += dt
       const truck = frame.truck.pose.position
       let active = 0
       for (const object of frame.objects) {

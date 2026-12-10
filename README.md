@@ -1,53 +1,53 @@
 # Dead Mileage
 
-Drive a battered pickup 5 km through an industrial evacuation zone. Run down zombies for scrap, choose perks, and upgrade the truck at service stations or in the garage. Empty fuel triggers an emergency run to a service bay; reaching the evacuation gate under your own control wins the campaign.
+Проедьте 5 км на потрёпанном пикапе через промышленную зону эвакуации. Сбивайте зомби, чтобы получать металлолом, выбирайте способности и улучшайте машину на станциях обслуживания или в гараже. Когда топливо заканчивается, запускается аварийная поездка к станции; чтобы победить в кампании, необходимо самостоятельно доехать до ворот эвакуации.
 
-This submission follows `PLAN.md` only, as requested. It is an isometric 3D game, not the 2D side-view, fuel-limited game specified in `TT.pdf`.
+По запросу работа следует только плану `PLAN.md`. Это изометрическая 3D-игра, а не 2D-игра с видом сбоку и ограниченным запасом топлива, описанная в `TT.pdf`.
 
-## Run locally
+## Локальный запуск
 
-Install Node.js and pnpm first. Development used Node.js 26.13.0 and pnpm 10.30.0; other versions have not been verified. From the extracted project directory:
+Сначала установите Node.js и pnpm. При разработке использовались Node.js 26.13.0 и pnpm 10.30.0; другие версии не проверялись. В распакованном каталоге проекта выполните:
 
 ```sh
 pnpm install --frozen-lockfile && pnpm dev
 ```
 
-Open `http://localhost:5173`. To access the game from a phone on the same local network, start Vite with `pnpm dev --host` and use the computer's local address. No account, server data or credentials are required. The game requires WebGL in a current browser.
+Откройте `http://localhost:5173`. Чтобы открыть игру на телефоне в той же локальной сети, запустите Vite командой `pnpm dev --host` и используйте локальный адрес компьютера. Учётная запись, серверное хранение данных и учётные данные не требуются. Для игры необходим современный браузер с поддержкой WebGL.
 
-## Controls
+## Управление
 
-| Action | Desktop | Phone |
+| Действие | Компьютер | Телефон |
 | --- | --- | --- |
-| Accelerate | W or Up | Accelerator |
-| Brake, then reverse | S or Down | Brake |
-| Steer | A/D or Left/Right | Left joystick |
-| Handbrake | Space | Handbrake |
-| Enter nearby station | E | Station action |
-| Pause | Escape | Pause button |
-| Recover when stranded | R | Recovery action |
+| Ускорение | W или стрелка вверх | Педаль газа |
+| Торможение, затем задний ход | S или стрелка вниз | Тормоз |
+| Поворот | A/D или стрелки влево/вправо | Левый джойстик |
+| Ручной тормоз | Пробел | Ручной тормоз |
+| Въезд на ближайшую станцию | E | Кнопка станции |
+| Пауза | Escape | Кнопка паузы |
+| Возврат застрявшей машины | R | Кнопка возврата |
 
-## Try a run and an upgrade
+## Попробовать заезд и улучшение
 
-1. Start in the garage, launch an expedition, and follow the road. Accelerate before hitting Walkers and collect canisters or toolboxes as needed.
-2. Enter a nearby service station, or let the tank empty to trigger automatic arrival. Pick a perk, then depart to resume driving at the next threat level.
-3. Earn 100 scrap (20 base Walkers before bonuses). At a station or in the garage, buy the first Fuel Tank upgrade. Its capacity should change from 100 to 115. Reload to check the level persists and start again to check the capacity.
-4. Reach the evacuation gate under player control, or lose all durability to see the defeat screen. Perks are temporary; scrap and purchased parts persist in the current browser. Clearing site data removes local progress.
+1. В гараже начните экспедицию и следуйте по дороге. Разгоняйтесь перед столкновением с обычными зомби и при необходимости собирайте канистры и ящики с инструментами.
+2. Въедьте на ближайшую станцию обслуживания или израсходуйте топливо для автоматического прибытия. Выберите способность и выезжайте, чтобы продолжить движение на следующем уровне угрозы.
+3. Заработайте 100 единиц металлолома (20 обычных зомби без учёта бонусов). На станции или в гараже купите первое улучшение топливного бака. Его ёмкость должна увеличиться со 100 до 115. Перезагрузите страницу, чтобы проверить сохранение уровня, и начните новый заезд, чтобы проверить ёмкость.
+4. Самостоятельно доедьте до ворот эвакуации или потеряйте всю прочность, чтобы увидеть экран поражения. Способности действуют только в текущем заезде; металлолом и купленные детали сохраняются в текущем браузере. Очистка данных сайта удаляет локальный прогресс.
 
-## Project map
+## Структура проекта
 
-- `src/game/core`, `vehicle`, `world`, and `enemies`: fixed-step simulation, driving, route generation and encounters.
-- `src/game/progression`, `persistence`, and `src/config`: parts, perks, difficulty and browser save.
-- `src/game/rendering` and `audio`: Three.js scene and optional sound.
-- `src/ui`, `src/game/input`, and `src/main.tsx`: interface, controls and application wiring.
-- `PLAN.md`, `TT.pdf`, `docs/`, `PROMPTS.md` and `WORKLOG.md`: design, original brief and delivery records.
+- `src/game/core`, `vehicle`, `world` и `enemies`: симуляция с фиксированным шагом, управление машиной, генерация маршрута и встречи с врагами.
+- `src/game/progression`, `persistence` и `src/config`: детали, способности, сложность и сохранение в браузере.
+- `src/game/rendering` и `audio`: сцена Three.js и необязательное звуковое сопровождение.
+- `src/ui`, `src/game/input` и `src/main.tsx`: интерфейс, управление и объединение компонентов приложения.
+- `PLAN.md`, `TT.pdf`, `docs/`, `PROMPTS.md` и `WORKLOG.md`: план, исходное задание и отчётные материалы.
 
-## Checks
+## Проверки
 
-`pnpm test` passed 17 simulation tests and `pnpm build` passed the type check and production bundle. The same checks passed after a clean extraction. A headless Chromium smoke check covered desktop driving and pause, a test-funded tank purchase and reload, and emulated simultaneous touch controls. It did not cover earning the upgrade through play, a full victory run, real phone performance or audio output. See `WORKLOG.md` for results and review notes.
+`pnpm test` успешно выполнил 17 тестов симуляции, а `pnpm build` — проверку типов и сборку для публикации. Те же проверки прошли после чистой распаковки. Быстрая проверка в Chromium без графического интерфейса охватывала управление и паузу на компьютере, покупку топливного бака на тестовые средства с последующей перезагрузкой и эмуляцию одновременного сенсорного ввода. Проверка не охватывала получение средств на улучшение в ходе игры, полное прохождение до победы, производительность на настоящем телефоне и воспроизведение звука. Результаты и замечания рецензирования приведены в `WORKLOG.md`.
 
-## Known limitations
+## Известные ограничения
 
-- Route progress follows sampled centerline distance rather than an exact geometric projection. The terrain is deterministic, but the road has simpler curves and obstacle placement than the full design.
-- The truck uses arcade physics without rollover simulation; recovery repositions it. Enemy pooling, dynamic pickup balancing, and measured device performance are not implemented.
-- Fog markers can still be occluded by scenery. The renderer updates static instance transforms each frame. The production bundle emits a size warning.
-- The plan's proposed balance, all perk combinations, a full campaign victory, and actual phone hardware need playtesting. Browser storage must be available to retain progress.
+- Прогресс по маршруту рассчитывается по расстоянию между выборочными точками центральной линии, а не по точной геометрической проекции. Генерация местности детерминирована, но повороты дороги и размещение препятствий проще, чем в полном плане.
+- Для машины используется аркадная физика без моделирования переворота; функция возврата перемещает её в другое положение. Пул объектов врагов, динамическая балансировка предметов на дороге и измерение производительности устройств не реализованы.
+- Объекты окружения всё ещё могут заслонять маркеры в тумане. Визуализатор обновляет преобразования статических экземпляров в каждом кадре. При сборке выводится предупреждение о размере итогового файла.
+- Предлагаемый в плане баланс, все сочетания способностей, полное прохождение кампании и работа на настоящем телефоне требуют игровой проверки. Для сохранения прогресса должно быть доступно хранилище браузера.

@@ -104,15 +104,15 @@ export function createRenderer(canvas:HTMLCanvasElement) {
     if(disposed) return
     const now=performance.now()/1000, dt=Math.min(.09,Math.max(0,elapsedSeconds>previousTime && previousTime>=0?elapsedSeconds-previousTime:lastTick?now-lastTick:1/60))
     lastTick=now; previousTime=elapsedSeconds
-    const phase=frame.phase, parked=phase==='garage', frozen=phase==='paused'||phase==='perk', changed=run!==frame.runId
+    const phase=frame.phase, parked=phase==='garage', frozen=phase==='paused'||phase==='perk'||phase==='outOfFuel', changed=run!==frame.runId
+    const effectStep=frozen?0:dt
     const pose=frame.truck.pose,p=pose.position,v=frame.truck.velocity,speed=Math.hypot(v.x,v.z),vehicleId=frame.truck.vehicleId??'pickup',key=JSON.stringify([vehicleId,frame.truck.parts])
     const snapped=cameraSnapId!==frame.cameraSnapId, phaseChanged=previousPhase!==phase
     const teleported=previousPhase!==undefined&&Math.hypot(p.x-truck.position.x,p.y-truck.position.y,p.z-truck.position.z)>13
-    const enteredNonDrivingScene=phaseChanged&&(phase==='station'||phase==='autoTravel'||parked)
-    if(changed||teleported||enteredNonDrivingScene) weapons.reset()
-    else if(phaseChanged) weapons.breakTrail()
+    if(changed||teleported) weapons.reset()
+    else if(phaseChanged&&phase!=='outOfFuel') weapons.breakTrail()
     previousPhase=phase
-    if(!frozen) clock+=dt
+    clock+=effectStep
     if(key!==partsKey) {
       truck.geometry.dispose(); truck.geometry=truckModel(frame.truck.parts,vehicleId); partsKey=key
     }
@@ -137,22 +137,24 @@ export function createRenderer(canvas:HTMLCanvasElement) {
     if(!parked) for(const obj of frame.objects) placeObject(obj,frame)
     for(const batch of batches.values()){batch.visible=batch.count>0; if(batch.visible) batch.instanceMatrix.needsUpdate=true}
     remains.render(frame,follow)
-    grass.update(frame,dt)
-    wreckFire.update(frame,dt)
-    weapons.update(events,dt,frozen)
+    grass.update(frame,effectStep)
+    wreckFire.update(frame,effectStep)
+    weapons.update(events,effectStep)
     for(const event of events) {
-      if(!parked&&event.kind==='kill'&&event.at){
-        const strength=T.MathUtils.clamp(event.strength??1,.2,2), count=Math.round(16+strength*14)
+      const remainsPop=event.kind==='perkFx'&&event.perkId==='remains-pop'
+      if(!parked&&(event.kind==='kill'||remainsPop)&&event.at){
+        const strength=T.MathUtils.clamp(event.strength??(remainsPop?.5:1),.2,2), count=Math.round((16+strength*14)*(remainsPop?.6:1))
         const rotation=Math.random()*Math.PI*2
         for(let i=0;i<count;i++){
           const particle=particles[bloodCursor++%particles.length]!, angle=rotation+i*2.399963+Math.random()*.45, spray=i%3!==0
-          const speed=(spray?4+Math.random()*5:1.5+Math.random()*3)*(.75+strength*.3)
-          particle.x=event.at.x;particle.y=event.at.y+.65+Math.random()*.55;particle.z=event.at.z;particle.floor=event.at.y
+          const speed=(spray?4+Math.random()*5:1.5+Math.random()*3)*(.75+strength*.3)*(remainsPop?.65:1)
+          particle.x=event.at.x;particle.y=event.at.y+(remainsPop?.25:.65)+Math.random()*.55;particle.z=event.at.z;particle.floor=event.at.y
           particle.vx=Math.sin(angle)*speed;particle.vy=spray?1+Math.random()*3:3+Math.random()*3;particle.vz=Math.cos(angle)*speed
           particle.age=0;particle.duration=.55+Math.random()*.45;particle.size=spray?.09+Math.random()*.14:.18+Math.random()*.19
           particle.yaw=angle;particle.spin=(Math.random()-.5)*12;particle.spray=spray;particle.landed=false
         }
       }
+      if(remainsPop)continue
       if(event.kind==='impact') shake=Math.min(.48,.16+(event.strength??1)*.025)
       const id=(event.perkId??'').toLowerCase()
       if(event.kind==='perkFx'&&(
@@ -164,15 +166,14 @@ export function createRenderer(canvas:HTMLCanvasElement) {
       m.visible=true; m.material.color.setHex(event.kind==='pickup'?0xb4e3a9:event.kind==='kill'?0xbc5847:/lightning|chain|shield|shock/.test(id)?0x9fe0dd:0xffaa4d)
       m.position.set(at.x,at.y+.23,at.z)
     }
-    for(const item of fx) if(item.mesh.visible){item.age+=frozen?0:dt; const t=item.age/item.duration; item.mesh.visible=t<1; item.mesh.material.opacity=Math.max(0,.92*(1-t)); item.mesh.scale.setScalar(.3+t*item.size)}
+    for(const item of fx) if(item.mesh.visible){item.age+=effectStep; const t=item.age/item.duration; item.mesh.visible=t<1; item.mesh.material.opacity=Math.max(0,.92*(1-t)); item.mesh.scale.setScalar(.3+t*item.size)}
     blood.count=0
-    const bloodStep=frozen?0:dt
     if(!parked)for(const particle of particles)if(particle.age<particle.duration){
-      particle.age+=bloodStep
+      particle.age+=effectStep
       if(particle.age>=particle.duration)continue
-      if(!particle.landed){
-        particle.x+=particle.vx*bloodStep;particle.z+=particle.vz*bloodStep
-        particle.y+=(particle.vy-8*bloodStep)*bloodStep;particle.vy-=16*bloodStep
+      if(!particle.landed&&effectStep>0){
+        particle.x+=particle.vx*effectStep;particle.z+=particle.vz*effectStep
+        particle.y+=(particle.vy-8*effectStep)*effectStep;particle.vy-=16*effectStep
         particle.landed=particle.y<=particle.floor
       }
       const size=particle.size*(1-particle.age/particle.duration), thickness=particle.landed?size*.22:size

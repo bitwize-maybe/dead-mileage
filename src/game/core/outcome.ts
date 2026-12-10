@@ -9,7 +9,7 @@ export function roadOutcome(r:Run,priorZ:number){
   if(r.durability<=0)return 'defeat'
   const p=r.truck.pose.position
   if(r.mode==='campaign'&&priorZ<finishM&&p.z>=finishM&&Math.abs(p.x-roadX(r.seed,finishM))<=7)return 'victory'
-  if(r.fuel<=0)return 'autoTravel'
+  if(r.fuel<=0)return 'outOfFuel'
   return 'driving'
 }
 
@@ -46,7 +46,7 @@ export function settleRoadStep(r:Run,save:SaveV1,prior:Vec3,emit:(event:GameEven
     r.distanceM=Math.min(r.mode==='campaign'?finishM-1:Infinity,r.distanceM+credit)
   }
   settleImpacts(r,save,hits,emit,outcome==='driving')
-  if(outcome==='driving'||outcome==='autoTravel'){
+  if(outcome==='driving'||outcome==='outOfFuel'){
     r.durability=Math.min(maxHull(save.parts),r.durability+(Math.floor(r.distanceM/100)-Math.floor(before/100))*value(r.perks,'kinetic'))
   }
   return outcome
